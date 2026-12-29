@@ -1,0 +1,209 @@
+namespace cq
+
+pub shareable extern service Heap {
+    fn backoff() -> i32 = "sched_yield";
+    fn put(addr:u64,@ptr data:[u64],bytes:u64) -> u64 = "memcpy";
+    fn get(@ptr mut data:[u64],addr:u64,bytes:u64) -> u64 = "memcpy";
+    fn alloc(bytes:u64) -> u64 = "malloc";
+    fn release(addr:u64) = "free";
+}
+
+priv struct Lane {
+    head: std.sync.CachePadded<Atomic<u64>>
+    tail: std.sync.CachePadded<Atomic<u64>>
+    ptrs: Vec<Atomic<u64>>
+    done: Vec<Atomic<u64>>
+}
+
+pub linear struct Queue {
+    priv lanes: Vec<Lane>
+    priv issued: Atomic<u64>
+    priv id: u64
+}
+
+pub struct Producer {
+    priv id: u64
+    priv slot: u64
+    priv unique: Atomic<u64>
+}
+
+// An acquired tail is a lower bound for this queue and lane only.
+// The token never reserves unread words or stores payload pointers.
+pub struct Consumer {
+    priv cursor:u64
+    priv run:u64
+    priv end:u64
+    priv owner:u64
+}
+
+pub fn consumer(first:u64) -> Consumer { Consumer { cursor:first,run:0,end:0,owner:0 } }
+
+pub fn create(streams:u64,blocks:u64,reserve:u64) -> Queue needs { Heap } {
+    assert(streams>0 && blocks>0 && reserve<=blocks && blocks<(1u64<<48))
+    let lanes:Vec<Lane>=[]
+    for i in 0..streams {
+        let ptrs=Vec.zeroed_atomic_u64(blocks)
+        for j in 0..reserve {
+            let addr=Heap.alloc(256)
+            assert(addr!=0)
+            ptrs[j].store(addr,.Relaxed)
+        }
+        lanes.push(Lane {
+            head:std.sync.CachePadded.new(Atomic.new(0u64)),
+            tail:std.sync.CachePadded.new(Atomic.new(0u64)),
+            ptrs:move ptrs, done:Vec.zeroed_atomic_u64(blocks)
+        })
+    }
+    Queue { lanes:move lanes,issued:Atomic.new(0u64),id:std.sync.next_unique_id() }
+}
+
+pub fn destroy(move q:Queue) needs { Heap } {
+    let Queue { lanes,issued,id }=move q
+    for i in 0..lanes.len() { release_lane(lanes[i]) }
+}
+
+priv fn release_lane(lane:Lane) needs { Heap } {
+    for j in 0..lane.ptrs.len() {
+        let a=Atomic.load(lane.ptrs[j],.Relaxed)
+        if a!=0 { Heap.release(a) }
+    }
+}
+
+pub fn producer(q:Queue) -> Producer {
+    let slot=q.issued.fetch_add(1,.Relaxed)
+    assert(slot<q.lanes.len())
+    Producer { id:q.id,slot,unique:Atomic.new(0u64) }
+}
+
+priv fn write_block(addr:u64,off:u64,src:[u64]) needs { Heap } {
+    let _=Heap.put(addr+8*off,src,8*src.len())
+}
+
+priv fn read_block(addr:u64,off:u64,mut dst:[u64]) needs { Heap } {
+    let bytes=8*dst.len()
+    let _=Heap.get(mut dst,addr+8*off,bytes)
+}
+
+priv fn append(l:Lane,src:[u64]) -> bool needs { Heap } {
+    let t=l.tail.value.load(.Relaxed)
+    let blocks=l.ptrs.len()
+    if src.len()>32*blocks-(t%32) { return false }
+    // Check every new block before writing. A failed attempt publishes nothing.
+    assert(t<(1u64<<63))
+    let end=t+src.len()
+    let b=(t+31)/32
+    while b*32<end {
+        let j=b%blocks
+        if b>=blocks && l.done[j].load(.Acquire)!=(b/blocks)*32 { return false }
+        if l.ptrs[j].load(.Relaxed)==0 {
+            let addr=Heap.alloc(256)
+            assert(addr!=0)
+            l.ptrs[j].store(addr,.Relaxed)
+        }
+        b+=1
+    }
+    let i=t
+    while i<end {
+        let n=smaller(32-i%32,end-i)
+        write_block(l.ptrs[(i/32)%blocks].load(.Relaxed),i%32,src[i-t..i-t+n])
+        i+=n
+    }
+    l.tail.value.store(end,.Release)
+    true
+}
+
+pub fn enqueue_bulk(q:Queue,mut token:Producer,src:[u64]) -> bool needs { Heap } {
+    assert(q.id==token.id)
+    append(q.lanes[token.slot],src)
+}
+
+pub fn enqueue(q:Queue,mut token:Producer,x:u64) -> bool needs { Heap } {
+    enqueue_bulk(q,mut token,[x])
+}
+
+// One contiguous ticket range per successful poll. Readers may finish out of order.
+pub struct Receipt { pub first:u64, pub count:u64 }
+
+// One attempt per lane. A lost race is a reason to look elsewhere before retrying.
+@inline priv fn claim(l:Lane,mut token:Consumer,mut dst:[u64],mut lost:bool) -> Receipt needs { Heap } {
+    let h=l.head.value.load(.Relaxed)
+    if h+dst.len()>token.end { token.end=l.tail.value.load(.Acquire) }
+    if h>=token.end { return Receipt { first:0,count:0 } }
+    let n=smaller(token.end-h,dst.len())
+    let (_,won)=l.head.value.compare_exchange(h,h+n,.Relaxed,.Relaxed)
+    if !won { lost=true; return Receipt { first:0,count:0 } }
+    if n<=32-h%32 {
+        let j=(h/32)%l.ptrs.len()
+        read_block(l.ptrs[j].load(.Relaxed),h%32,mut dst[0..n])
+        let _=l.done[j].fetch_add(n,.Release)
+    } else {
+        let i=0u64
+        while i<n {
+            let j=((h+i)/32)%l.ptrs.len()
+            let width=smaller(32-(h+i)%32,n-i)
+            read_block(l.ptrs[j].load(.Relaxed),(h+i)%32,mut dst[i..i+width])
+            let _=l.done[j].fetch_add(width,.Release)
+            i+=width
+        }
+    }
+    Receipt { first:h,count:n }
+}
+
+@inline pub fn take(q:Queue,mut token:Consumer,mut dst:[u64]) -> Receipt needs { Heap } {
+    if dst.len()==0 { return Receipt { first:0,count:0 } }
+    let count=q.lanes.len()
+    if token.owner!=q.id {
+        token.end=0
+        token.run=0
+        token.owner=q.id
+    }
+    let j=token.cursor%count
+    while true {
+        let lost=false
+        for i in 0..count {
+            let r=claim(q.lanes[j],mut token,mut dst,mut lost)
+            if r.count!=0 {
+                token.run+=r.count
+                token.cursor=j
+                // Give other producers a turn even when this lane stays busy.
+                if token.run>=2048 || (r.count<32 && dst.len()>1) {
+                    token.cursor=j+1
+                    token.run=0
+                    token.end=0
+                }
+                return r
+            }
+            token.end=0
+            j+=1
+            if j==count { j=0 }
+        }
+        if !lost { break }
+        // Another reader advanced a head. Yield only after checking all
+        // alternatives, with no outstanding claim. An empty scan exits above.
+        let _=Heap.backoff()
+    }
+    Receipt { first:0,count:0 }
+}
+
+pub fn dequeue_bulk(q:Queue,mut token:Consumer,mut dst:[u64]) -> u64 needs { Heap } {
+    take(q,mut token,mut dst).count
+}
+
+pub fn dequeue(q:Queue,mut token:Consumer) -> Option<u64> needs { Heap } {
+    let dst=[0u64]
+    if dequeue_bulk(q,mut token,mut dst)==0 { .None } else { .Some(dst[0]) }
+}
+priv fn smaller(a:u64,b:u64) -> u64 { if a<b { a } else { b } }
+
+// Count payload blocks, excluding the pre-sized directory.
+priv fn allocated(l:Lane) -> u64 {
+    let n=0u64
+    for i in 0..l.ptrs.len() { if l.ptrs[i].load(.Relaxed)!=0 { n+=1 } }
+    n
+}
+
+pub fn blocks(q:Queue) -> u64 {
+    let n=0u64
+    for i in 0..q.lanes.len() { n+=allocated(q.lanes[i]) }
+    n
+}

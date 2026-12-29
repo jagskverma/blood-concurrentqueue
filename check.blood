@@ -1,0 +1,72 @@
+namespace check
+
+pub fn main() needs { std.sys.Host } {
+    provide { cq.Heap } {
+        cursor_tests()
+        for cap in 1u64..6 {
+            let q=cq.create(2,cap,1)
+            let p=cq.producer(q)
+            let p2=cq.producer(q)
+            let c=cq.consumer(0)
+            let v=Vec.filled(32*cap,0u64)
+            let out=Vec.filled(32*cap,0u64)
+            assert(cq.blocks(q)==2)
+            assert(cq.dequeue(q,mut c) is .None)
+            assert(cq.enqueue_bulk(q,mut p,v[0..0]))
+            for i in 0..v.len() { v[i]=i }
+            for round in 0u64..100 {
+                assert(cq.enqueue_bulk(q,mut p,v))
+                assert(!cq.enqueue(q,mut p,999))
+                assert(cq.dequeue_bulk(q,mut c,mut out[0..0])==0)
+                assert(cq.dequeue_bulk(q,mut c,mut out[0..31])==31)
+                assert(!cq.enqueue(q,mut p,999))
+                assert(cq.enqueue(q,mut p2,777))
+                assert(cq.dequeue(q,mut c) is .Some(777))
+                assert(cq.dequeue(q,mut c) is .Some(31))
+                out[31]=31
+                if cap>1 { assert(cq.dequeue_bulk(q,mut c,mut out[32..v.len()])==v.len()-32) }
+                for i in 0..v.len() { assert(out[i]==i) }
+                assert(cq.dequeue(q,mut c) is .None)
+            }
+            assert(cq.blocks(q)==cap+(if cap<4 { cap } else { 4u64 }))
+            assert(cq.enqueue(q,mut p,0))
+            assert(!cq.enqueue_bulk(q,mut p,v))
+            assert(cq.dequeue(q,mut c) is .Some(0))
+            assert(cq.dequeue(q,mut c) is .None)
+            assert(cq.enqueue(q,mut p2,1))
+            cq.destroy(move q)
+        }
+        std.sys.Stdio.eprintln("Boundary, empty, full, reuse and nonempty teardown passed")
+    }
+}
+
+// Reuse a consumer across queues, between scalar and bulk calls and after
+// another reader drains a lane. A stale tail must never authorize a copy.
+priv fn cursor_tests() needs { cq.Heap } {
+    let a=cq.create(2,66,0)
+    let b=cq.create(1,1,0)
+    let p=cq.producer(a)
+    let side=cq.producer(a)
+    let c=cq.consumer(0)
+    let d=cq.consumer(0)
+    let src=Vec.filled(2080,9u64)
+    let dst=Vec.filled(64,0u64)
+    assert(cq.enqueue_bulk(a,mut p,src))
+    assert(cq.enqueue(a,mut side,71))
+    assert(cq.dequeue(a,mut c) is .Some(9))
+    assert(cq.dequeue(b,mut c) is .None)
+    assert(cq.dequeue_bulk(b,mut c,mut dst)==0)
+    cq.destroy(move b)
+    for i in 0u64..2048 { assert(cq.dequeue(a,mut c) is .Some(9)) }
+    assert(cq.dequeue(a,mut c) is .Some(71))
+    assert(cq.dequeue(a,mut c) is .Some(9))
+    assert(cq.dequeue_bulk(a,mut d,mut dst)==30)
+    assert(cq.dequeue(a,mut c) is .None)
+    assert(cq.enqueue_bulk(a,mut p,src[0..64]))
+    let r=cq.take(a,mut c,mut dst[0..32])
+    assert(r.first==2080 && r.count==32)
+    assert(cq.dequeue(a,mut c) is .Some(9))
+    assert(cq.dequeue_bulk(a,mut c,mut dst)==31)
+    assert(cq.dequeue(a,mut c) is .None)
+    cq.destroy(move a)
+}

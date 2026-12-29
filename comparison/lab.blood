@@ -1,0 +1,243 @@
+namespace lab
+
+priv shareable extern service Ref {
+    fn create(p:u64,c:u64,reserve:u64) -> u64 = "ref_new";
+    fn release(q:u64) = "ref_delete";
+    fn blocks(q:u64) -> u64 = "ref_blocks";
+    fn send(q:u64,id:u64,v:[u64]) -> bool = "ref_send";
+    fn poll(q:u64,id:u64,mut dst:[u64]) -> u64 = "ref_poll";
+    fn usage(who:i32,@ptr mut buf:[i64]) -> i32 = "getrusage";
+}
+
+priv struct Ring { data:Vec<u64>, start:u64, len:u64 }
+
+priv fn push(mut r:Ring,v:[u64]) {
+    if r.len+v.len()>r.data.len() {
+        let size=if r.data.len()==0 { 32u64 } else { r.data.len()*2 }
+        let bigger=Vec.filled(size,0u64)
+        for i in 0..r.len { bigger[i]=r.data[(r.start+i)%r.data.len()] }
+        r.data=move bigger
+        r.start=0
+    }
+    for i in 0..v.len() { r.data[(r.start+r.len+i)%r.data.len()]=v[i] }
+    r.len+=v.len()
+}
+
+priv fn pop(mut r:Ring,mut v:[u64]) -> u64 {
+    let n=if r.len<v.len() { r.len } else { v.len() }
+    if n!=0 {
+        for i in 0..n { v[i]=r.data[(r.start+i)%r.data.len()] }
+        r.start=(r.start+n)%r.data.len()
+        r.len-=n
+    }
+    n
+}
+
+priv fn send(kind:u64,q:cq.Queue,m:std.sync.Mutex<Ring>,refq:u64,id:u64,mut t:cq.Producer,v:[u64])
+    needs { Ref,cq.Heap } {
+    if kind==0 {
+        let ok=if v.len()==1 { cq.enqueue(q,mut t,v[0]) } else { cq.enqueue_bulk(q,mut t,v) }
+        assert(ok)
+    } else if kind==1 { assert(Ref.send(refq,id,v)) }
+    else { m.with { mut r => push(mut r,v) } }
+}
+
+priv fn poll(kind:u64,q:cq.Queue,m:std.sync.Mutex<Ring>,refq:u64,id:u64,mut t:cq.Consumer,mut v:[u64])
+    -> u64 needs { Ref,cq.Heap } {
+    if kind==0 {
+        if v.len()==1 {
+            let .Some(x)=cq.dequeue(q,mut t) else { return 0 }
+            v[0]=x
+            return 1
+        }
+        return cq.dequeue_bulk(q,mut t,mut v)
+    }
+    if kind==1 { return Ref.poll(refq,id,mut v) }
+    let width=v.len()
+    let (count,buf)=m.with(|mut r:Ring| -> (u64,[u64;32]) {
+        let tmp:[u64;32]=[0;32]
+        let got=pop(mut r,mut tmp[0..width])
+        (got,tmp)
+    })
+    for i in 0..count { v[i]=buf[i] }
+    count
+}
+
+priv struct Data { begin:u64,end:u64,got:u64,empty:u64,sum:u64,lat:Vec<u64> }
+
+priv fn jobs(mode:u64,id:u64,n:u64) -> u64 {
+    if mode==3 { 0 } else if mode==2 && id!=0 { n/16 } else { n }
+}
+
+priv fn percentile(v:[u64],pct:u64) -> u64 {
+    if v.len()==0 { 0 } else { v[(v.len()*pct+99)/100-1] }
+}
+
+// kind 0 Blood, 1 upstream, 2 mutex. mode 0 prefilled, 1 burst, 2 skew, 3 empty.
+priv fn trial(kind:u64,mode:u64,p:u64,c:u64,b:u64,n:u64,verify:bool)
+    needs { Ref,cq.Heap,std.sys.Host,std.tasks.Tasks } fails { std.sys.IoError } {
+    assert(kind<3 && mode<4 && p>=1 && c>=1 && p+c<=std.tasks.Tasks.width())
+    assert((b==1 || b==32) && n%2048==0 && n>0 && n<=1048576)
+    let reserve=if mode==1 { 0u64 } else { n }
+    let capacity=if kind==0 { n/32 } else { 1u64 }
+    let q=cq.create(p,capacity,if kind==0 { reserve/32 } else { 0u64 })
+    let refq=if kind==1 { Ref.create(p,c,p*reserve) } else { 0u64 }
+    let slots=if kind==2 { p*reserve } else { 0u64 }
+    let m=std.sync.Mutex.new(Ring { data:Vec.filled(slots,0u64),start:0,len:0 })
+    let seen=Vec.zeroed_atomic_u64(if verify { p*n } else { 0u64 })
+    let stamps=Vec.zeroed_atomic_u64(p*n/128)
+    let target=jobs(mode,0,n)+(p-1)*jobs(mode,1,n)
+    let retired=Atomic.new(0u64)
+    let accounted=Atomic.new(0u64)
+    let residual=Atomic.new(0u64)
+    let done=Atomic.new(0u64)
+    let gate=std.sync.Barrier.new(p+c)
+    let rows:Vec<Data>=[]
+    for i in 0..p+c {
+        rows.push(Data { begin:0,end:0,got:0,empty:0,sum:0,lat:Vec.with_capacity<u64>(p*n/128) })
+    }
+    std.tasks.par_for_chunks_mut(mut rows,1,|id:u64,mut dst:[Data]| -> () {
+        let v=Vec.filled(b,0u64)
+        let last=Vec.filled(p,0u64)
+        let k=0u64
+        let sum=0u64
+        let empty=0u64
+        if id<p {
+            let t=cq.producer(q)
+            let limit=jobs(mode,id,n)
+            for i in 0..reserve/b { send(kind,q,m,refq,id,mut t,v) }
+            let _=gate.wait()
+            let _=gate.wait()
+            dst[0].begin=std.sys.Clock.now()
+            while k<limit {
+                let key=id*n+k
+                for j in 0..b { v[j]=key+j }
+                if k%128==0 { stamps[key/128].store(std.sys.Clock.now(),.Relaxed) }
+                send(kind,q,m,refq,id,mut t,v)
+                k+=b
+            }
+            let _=done.fetch_add(1,.AcqRel)
+        } else {
+            let t=cq.consumer(id-p)
+            let _=gate.wait()
+            if id==p {
+                let drained=0u64
+                while drained<p*reserve {
+                    drained+=poll(kind,q,m,refq,0,mut t,mut v)
+                }
+                assert(drained==p*reserve)
+            }
+            let _=gate.wait()
+            dst[0].begin=std.sys.Clock.now()
+            if mode==1 { while done.load(.Acquire)<p {} }
+            let final=false
+            let remaining=0u64
+            while true {
+                let closed=done.load(.Acquire)==p
+                let count=poll(kind,q,m,refq,id-p,mut t,mut v)
+                if count==0 {
+                    empty+=1
+                    if mode==3 {
+                        if empty==n { break }
+                    } else if closed {
+                        // A concurrent speculative dequeue can temporarily hide work.
+                        // Retire once. The last consumer knows exactly how many jobs remain.
+                        if !final {
+                            let _=accounted.fetch_add(k,.AcqRel)
+                            if retired.fetch_add(1,.AcqRel)+1<c { break }
+                            final=true
+                            remaining=target-accounted.load(.Acquire)
+                            residual.store(remaining,.Relaxed)
+                        }
+                        if remaining==0 { break }
+                    }
+                    continue
+                }
+                if final { remaining-=count }
+                k+=count
+                for j in 0..count {
+                    let key=v[j]
+                    if key%128==0 {
+                        let elapsed=std.sys.Clock.now()-stamps[key/128].load(.Relaxed)
+                        dst[0].lat.push(elapsed)
+                    }
+                    sum+=key
+                    if verify {
+                        let src=key/n
+                        assert(src<p && key%n<jobs(mode,src,n))
+                        assert(key%n>=last[src])
+                        last[src]=key%n+1
+                        let old=seen[key].fetch_add(1,.Relaxed)
+                        assert(old==0)
+                    }
+                }
+            }
+        }
+        dst[0].end=std.sys.Clock.now()
+        dst[0].got=k
+        dst[0].sum=sum
+        dst[0].empty=empty
+    })
+    let begin=rows[0].begin
+    let end=0u64
+    let got=0u64
+    let empty=0u64
+    let sum=0u64
+    let total=0u64
+    let expected=0u64
+    let lat:Vec<u64>=[]
+    for i in 0..p+c {
+        if rows[i].begin<begin { begin=rows[i].begin }
+        if rows[i].end>end { end=rows[i].end }
+        if i<p {
+            let len=jobs(mode,i,n)
+            total+=len
+            expected+=len*(2*i*n+len+1)/2-len
+            if verify {
+                for j in 0..len { assert(seen[i*n+j].load(.Relaxed)==1) }
+            }
+        } else {
+            empty+=rows[i].empty
+            got+=rows[i].got
+            sum+=rows[i].sum
+            for j in 0..rows[i].lat.len() { lat.push(rows[i].lat[j]) }
+        }
+    }
+    if got!=total || sum!=expected || lat.len()!=total/128 {
+        std.sys.Stdio.eprintln("kind=$kind mode=$mode p=$p c=$c b=$b n=$n got=$got total=$total sum=$sum expected=$expected samples=${lat.len()}")
+        assert(false)
+    }
+    let blocks=if kind==0 { cq.blocks(q) } else if kind==1 { Ref.blocks(refq) }
+        else { m.with { mut r => r.data.len()/32 } }
+    let usage:[i64;32]=[0;32]
+    assert(Ref.usage(0,mut usage)==0)
+    let _=std.sync.Mutex.into_inner(move m)
+    if kind==1 { Ref.release(refq) }
+    cq.destroy(move q)
+    lat.sort_unstable()
+    let ns=end-begin
+    let a=percentile(lat,50)
+    let d=percentile(lat,95)
+    let e=percentile(lat,99)
+    std.sys.Stdio.write_out("$mode,$p,$c,$b,$kind,$n,$got,$ns,$empty,${lat.len()},$a,$d,$e,$blocks,${usage[4]},${residual.load(.Relaxed)}\n")?
+}
+
+priv fn arg(i:u64) -> u64 needs { std.sys.Env } { std.num.parse_u64(std.sys.Env.arg(i) ?? "") ?? 999u64 }
+
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError } {
+    provide { Ref,cq.Heap,std.tasks.PoolTasks } {
+        if (std.sys.Env.arg(0) ?? "")=="drain" {
+            for i in 0u64..32 { trial(1,0,1,4,32,1048576,true)? }
+        } else if (std.sys.Env.arg(0) ?? "")=="check" {
+            for k in 0u64..3 {
+                for mode in 0u64..4 {
+                    for b in [1u64,32u64] {
+                        for p in [1u64,4u64] {
+                            for c in [1u64,4u64] { trial(k,mode,p,c,b,8192,true)? }
+                        }
+                    }
+                }
+            }
+        } else { trial(arg(0),arg(1),arg(2),arg(3),arg(4),arg(5),false)? }
+    }
+}

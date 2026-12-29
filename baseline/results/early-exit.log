@@ -1,0 +1,15 @@
+test "$(git -C comparison/upstream rev-parse HEAD)" = 7b1c1bb6789455e210e56a28891d3925de8cfafc
+git -C comparison/upstream diff --exit-code HEAD
+timeout 60 build/plain check >results/plain-check.log
+sh comparison/sweep.sh control
+mode=0 1 x 1 batch=1
+mode=0 1 x 1 batch=32
+mode=0 1 x 4 batch=1
+mode=0 1 x 4 batch=32
+blood trap: assertion_failed in comparison:lab.trial at lab.blood:188
+backtrace:
+  #0 0x1009f7418
+  #1 0x1009b28c0
+  #2 main (0x1009b59a4)
+  #3 0x195688d78
+make: *** [control] Error 101

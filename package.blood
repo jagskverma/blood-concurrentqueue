@@ -1,0 +1,6 @@
+Package {
+    name: "concurrentqueue"
+    entry: "pool.main"
+    caps: [.Net,.Random,.Scheduler,.Tty,.Clock,.Fs,.Process,.Env,.Stdio]
+    ffi: Ffi { symbols: ["sched_yield","malloc","free","memcpy"] }
+}

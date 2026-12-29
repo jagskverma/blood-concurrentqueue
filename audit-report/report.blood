@@ -1,0 +1,145 @@
+namespace report
+
+priv fn num(x:str) -> u64 {
+    let n=std.num.parse_u64(x) ?? 18446744073709551615u64
+    assert(n!=18446744073709551615u64)
+    n
+}
+
+priv fn fmt(v:f64) -> str {
+    let a=if v<0.0 { 0.0-v } else { v }
+    let sign=if v<0.0 { "-" } else { "" }
+    let n=(a*100.0+0.5).to_u64()
+    "$sign${n/100}.${n/10%10}${n%10}"
+}
+
+priv fn mid(mut values:Vec<f64>) -> f64 {
+    values.sort_unstable()
+    let i=values.len()/2
+    (values[i-1]+values[i])/2.0
+}
+
+priv struct Stats {
+    rate:f64,low:f64,high:f64,empty:f64,p50:f64,p95:f64,p99:f64,rss:f64,
+    rates:Vec<f64>
+}
+
+priv fn summarize(lines:[str],offset:u64,width:u64,trials:u64,name:str,
+                  mode:u64,p:u64,c:u64,b:u64,n:u64) -> Stats {
+    let rates:Vec<f64>=[]
+    let misses:Vec<f64>=[]
+    let p50:Vec<f64>=[]
+    let p95:Vec<f64>=[]
+    let p99:Vec<f64>=[]
+    let rss:Vec<f64>=[]
+    let blood=name=="blood" || name=="blood-no-clock"
+    let sampled=name!="blood-no-clock" && name!="native-no-clock"
+    let messages=if mode==3 { 0u64 } else if mode==2 { n+(p-1)*n/16 } else { n*p }
+    for trial in 0u64..trials+1 {
+        let found=false
+        for i in 0..width {
+            let x=std.text.split(lines[offset+width*trial+i],",")
+            assert(x.len()==18 && num(x[0])==trial)
+            if x[1]!=name { continue }
+            assert(!found && num(x[2])==mode && num(x[3])==p && num(x[4])==c && num(x[5])==b)
+            found=true
+            assert(num(x[6])==(if blood { 0u64 } else { 1u64 }) && num(x[7])==n)
+            assert(num(x[8])==messages && num(x[9])>0 && num(x[17])<=messages)
+            assert(num(x[11])==(if sampled { messages/128 } else { 0u64 }))
+            assert(num(x[12])<=num(x[13]) && num(x[13])<=num(x[14]) && num(x[16])>0)
+            if num(x[11])==0 { assert(num(x[14])==0) }
+            else { assert(num(x[14])<=num(x[9])) }
+            if mode==3 { assert(num(x[10])==c*n) }
+            if blood { assert(num(x[15])==p*n/32) } else { assert(num(x[15])==0) }
+            if trial==0 { continue }
+            let work=if mode==3 { c*n } else { messages }
+            rates.push(work.to_f64()*1000.0/num(x[9]).to_f64())
+            misses.push(num(x[10]).to_f64())
+            p50.push(num(x[12]).to_f64()/1000.0)
+            p95.push(num(x[13]).to_f64()/1000.0)
+            p99.push(num(x[14]).to_f64()/1000.0)
+            rss.push(num(x[16]).to_f64()/1048576.0)
+        }
+        assert(found)
+    }
+    let sorted:Vec<f64>=[]
+    for r in rates { sorted.push(r) }
+    let rate=mid(mut sorted)
+    Stats { rate,low:sorted[0],high:sorted[trials-1],empty:mid(mut misses),
+        p50:mid(mut p50),p95:mid(mut p95),p99:mid(mut p99),rss:mid(mut rss),rates:move rates }
+}
+
+priv fn group(lines:[str],offset:u64,n:u64,mode:u64,p:u64,c:u64,b:u64,
+              names:[str],trials:u64,mut csv:std.text.Builder,mut md:std.text.Builder) -> u64 {
+    let label=["preallocated","growth","skew","empty"][mode]
+    for name in names {
+        let refname=if name=="native-no-clock" || name=="blood-no-clock" { "native-no-clock" } else { "native" }
+        let base=summarize(lines,offset,names.len(),trials,refname,mode,p,c,b,n)
+        let s=summarize(lines,offset,names.len(),trials,name,mode,p,c,b,n)
+        let ratios:Vec<f64>=[]
+        let wins=0u64
+        for i in 0..trials {
+            ratios.push(s.rates[i]/base.rates[i])
+            if s.rates[i]>base.rates[i] { wins+=1 }
+        }
+        let paired=mid(mut ratios)
+        let ratio=fmt(s.rate/base.rate)
+        let lo=fmt(ratios[0])
+        let hi=fmt(ratios[trials-1])
+        csv.push_line("$n,$label,$p,$c,$b,$name,$trials,${fmt(s.rate)},${fmt(s.low)},${fmt(s.high)},$ratio,${fmt(paired)},$lo,$hi,$wins,${fmt(s.empty)},${fmt(s.p50)},${fmt(s.p95)},${fmt(s.p99)},${fmt(s.rss)}")
+        let cmp=if name==refname { "reference" } else { "${ratio}×" }
+        let win=if name==refname { "—" } else { "$wins/$trials" }
+        let tail=if s.p99==0.0 { "—" } else { fmt(s.p99) }
+        md.push_line("| $label | $p/$c | $b | $name | ${fmt(s.rate)} | ${fmt(s.low)}–${fmt(s.high)} | $cmp | $win | $tail |")
+    }
+    offset+names.len()*(trials+1)
+}
+
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError } {
+    let lines=std.text.split(std.sys.Fs.read_text("results/native/raw.csv") ?? "","\n")
+    let csv=std.text.Builder.new()
+    let md=std.text.Builder.new()
+    let fields="n,scenario,p,c,batch,method,trials,million_per_s,min,max,vs_native,paired_median,paired_min,paired_max,wins,empty_polls,p50_us,p95_us,p99_us,peak_mib"
+    csv.push_line(fields)
+    md.push_line("# Native comparison\n\n[Method and caveats](../../AUDIT.md) · [Main summary](summary.csv) · [Raw trials](raw.csv) · [Sampling summary](sampling-summary.csv) · [Sampling trials](sampling.csv)\n")
+    md.push_line("Median millions of messages per second, or millions of failed calls for empty queues. Range covers all measured trials. Ratios divide median rates. Wins count faster trials in the same round. Each reference uses the same sampling setting. The last column gives the median of trial p99 values.\n")
+    let header="| Workload | P/C | Batch | Method | M/s | Range | vs native | Wins | p99 µs |\n|---|---|---:|---|---:|---:|---:|---:|---:|"
+    md.push_line("## Long runs with 1,048,576 words per producer\n\n$header")
+    let pos=1u64
+    for p in [4u64,1u64] {
+        for c in [4u64,1u64] {
+            for b in [1u64,32u64] {
+                if p==4 && c==4 {
+                    pos=group(lines,pos,1048576,0,p,c,b,["native","blood","adapter","isolated","packed","longer"],12,mut csv,mut md)
+                    pos=group(lines,pos,1048576,0,p,c,b,["native-no-clock","blood-no-clock"],12,mut csv,mut md)
+                } else {
+                    pos=group(lines,pos,1048576,0,p,c,b,["native","blood","adapter"],6,mut csv,mut md)
+                }
+            }
+        }
+    }
+    md.push_line("\n## Short runs with a full quota of 131,072 words\n\n$header")
+    for mode in 0u64..4 {
+        for p in [1u64,4u64] {
+            if mode==2 && p==1 { continue }
+            for c in [1u64,4u64] {
+                for b in [1u64,32u64] {
+                    pos=group(lines,pos,131072,mode,p,c,b,["native","blood"],6,mut csv,mut md)
+                }
+            }
+        }
+    }
+    assert(pos+1==lines.len())
+    std.sys.Fs.write_atomic("results/native/summary.csv",csv.view_of())?
+    let extra=std.text.split(std.sys.Fs.read_text("results/native/sampling.csv") ?? "","\n")
+    let sensitivity=std.text.Builder.new()
+    sensitivity.push_line(fields)
+    md.push_line("\n## Interleaved sampling check with 24 rounds per batch size\n\n$header")
+    let start=1u64
+    for b in [1u64,32u64] {
+        start=group(extra,start,1048576,0,4,4,b,["native","blood","native-no-clock","blood-no-clock"],24,mut sensitivity,mut md)
+    }
+    assert(start+1==extra.len())
+    std.sys.Fs.write_atomic("results/native/sampling-summary.csv",sensitivity.view_of())?
+    std.sys.Fs.write_atomic("results/native/measurements.md",md.view_of())?
+}

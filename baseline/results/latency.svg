@@ -1,0 +1,37 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1080 620' width='1080' height='620' font-family='Helvetica,Arial,sans-serif' font-size='15' fill='#142b44'><title>Enqueue to receipt at p99</title>
+<rect width='1080' height='620' fill='#f6f8fb'/><text x='30' y='44' font-size='29' font-weight='700'>Enqueue to receipt at p99</text><text x='30' y='76'>Microseconds · lower is better · Preallocated queues · Median of six runs · Independent scales per panel</text>
+<text x='30' y='122' font-size='20' font-weight='700'>One message</text>
+<path d='M30 143h480' stroke='#cfd9e5'/><text x='30' y='196' font-size='18' font-weight='700'>1P 1C</text>
+<text x='113' y='171'>Blood</text><rect x='175' y='160' width='0.3690205587978653' height='13' fill='#00786c'/><text text-anchor='end' x='520' y='172'>35.21</text>
+<text x='113' y='198'>C++</text><rect x='175' y='187' width='27.325349291924052' height='13' fill='#425aca'/><text text-anchor='end' x='520' y='199'>2607.17</text>
+<text x='113' y='225'>Mutex</text><rect x='175' y='214' width='32.708140216093554' height='13' fill='#8d6170'/><text text-anchor='end' x='520' y='226'>3120.75</text>
+<path d='M30 253h480' stroke='#cfd9e5'/><text x='30' y='306' font-size='18' font-weight='700'>1P 4C</text>
+<text x='113' y='281'>Blood</text><rect x='175' y='270' width='130.24431742170873' height='13' fill='#00786c'/><text text-anchor='end' x='520' y='282'>12426.87</text>
+<text x='113' y='308'>C++</text><rect x='175' y='297' width='24.938113593723347' height='13' fill='#425aca'/><text text-anchor='end' x='520' y='309'>2379.40</text>
+<text x='113' y='335'>Mutex</text><rect x='175' y='324' width='0.7177187323104609' height='13' fill='#8d6170'/><text text-anchor='end' x='520' y='336'>68.48</text>
+<path d='M30 363h480' stroke='#cfd9e5'/><text x='30' y='416' font-size='18' font-weight='700'>4P 1C</text>
+<text x='113' y='391'>Blood</text><rect x='175' y='380' width='33.980694653526044' height='13' fill='#00786c'/><text text-anchor='end' x='520' y='392'>3242.17</text>
+<text x='113' y='418'>C++</text><rect x='175' y='407' width='45.05830739073581' height='13' fill='#425aca'/><text text-anchor='end' x='520' y='419'>4299.10</text>
+<text x='113' y='445'>Mutex</text><rect x='175' y='434' width='265.0' height='13' fill='#8d6170'/><text text-anchor='end' x='520' y='446'>25284.19</text>
+<path d='M30 473h480' stroke='#cfd9e5'/><text x='30' y='526' font-size='18' font-weight='700'>4P 4C</text>
+<text x='113' y='501'>Blood</text><rect x='175' y='490' width='181.9861374821714' height='13' fill='#00786c'/><text text-anchor='end' x='520' y='502'>17363.67</text>
+<text x='113' y='528'>C++</text><rect x='175' y='517' width='72.50308606910939' height='13' fill='#425aca'/><text text-anchor='end' x='520' y='529'>6917.67</text>
+<text x='113' y='555'>Mutex</text><rect x='175' y='544' width='95.62190074330054' height='13' fill='#8d6170'/><text text-anchor='end' x='520' y='556'>9123.48</text>
+<text x='560' y='122' font-size='20' font-weight='700'>Batches of 32</text>
+<path d='M560 143h480' stroke='#cfd9e5'/><text x='560' y='196' font-size='18' font-weight='700'>1P 1C</text>
+<text x='643' y='171'>Blood</text><rect x='705' y='160' width='0.7432800273110332' height='13' fill='#00786c'/><text text-anchor='end' x='1050' y='172'>5.25</text>
+<text x='643' y='198'>C++</text><rect x='705' y='187' width='0.10313895236115955' height='13' fill='#425aca'/><text text-anchor='end' x='1050' y='199'>0.73</text>
+<text x='643' y='225'>Mutex</text><rect x='705' y='214' width='18.54653560718699' height='13' fill='#8d6170'/><text text-anchor='end' x='1050' y='226'>131.00</text>
+<path d='M560 253h480' stroke='#cfd9e5'/><text x='560' y='306' font-size='18' font-weight='700'>1P 4C</text>
+<text x='643' y='281'>Blood</text><rect x='705' y='270' width='33.19686809978357' height='13' fill='#00786c'/><text text-anchor='end' x='1050' y='282'>234.48</text>
+<text x='643' y='308'>C++</text><rect x='705' y='297' width='0.259510912392595' height='13' fill='#425aca'/><text text-anchor='end' x='1050' y='309'>1.83</text>
+<text x='643' y='335'>Mutex</text><rect x='705' y='324' width='4.194223011255116' height='13' fill='#8d6170'/><text text-anchor='end' x='1050' y='336'>29.63</text>
+<path d='M560 363h480' stroke='#cfd9e5'/><text x='560' y='416' font-size='18' font-weight='700'>4P 1C</text>
+<text x='643' y='391'>Blood</text><rect x='705' y='380' width='57.45377639679212' height='13' fill='#00786c'/><text text-anchor='end' x='1050' y='392'>405.81</text>
+<text x='643' y='418'>C++</text><rect x='705' y='407' width='90.81586502836083' height='13' fill='#425aca'/><text text-anchor='end' x='1050' y='419'>641.46</text>
+<text x='643' y='445'>Mutex</text><rect x='705' y='434' width='265.0' height='13' fill='#8d6170'/><text text-anchor='end' x='1050' y='446'>1871.77</text>
+<path d='M560 473h480' stroke='#cfd9e5'/><text x='560' y='526' font-size='18' font-weight='700'>4P 4C</text>
+<text x='643' y='501'>Blood</text><rect x='705' y='490' width='48.37216865738383' height='13' fill='#00786c'/><text text-anchor='end' x='1050' y='502'>341.67</text>
+<text x='643' y='528'>C++</text><rect x='705' y='517' width='41.02197865016607' height='13' fill='#425aca'/><text text-anchor='end' x='1050' y='529'>289.75</text>
+<text x='643' y='555'>Mutex</text><rect x='705' y='544' width='63.9604497558729' height='13' fill='#8d6170'/><text text-anchor='end' x='1050' y='556'>451.77</text>
+<text x='30' y='600'>P = producers   ·   C = consumers   ·   Apple M5   /   macOS arm64   /   64-bit messages</text></svg>

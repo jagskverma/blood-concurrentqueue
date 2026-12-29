@@ -1,0 +1,128 @@
+stress 1 1   producers=2 workers=1 batch=20 blocks=4 cancel=false
+seed=1 sent=29246 drained=29246 blocks=8 sum_of_squares=5235992452048
+stress 2 1   producers=3 workers=1 batch=39 blocks=5 cancel=false
+seed=2 sent=38642 drained=38642 blocks=15 sum_of_squares=5459833378054
+stress 3 1   producers=4 workers=1 batch=58 blocks=6 cancel=true
+seed=3 sent=36534 drained=36534 blocks=24 sum_of_squares=1231992472092
+stress 4 1   producers=1 workers=2 batch=13 blocks=7 cancel=false
+seed=4 sent=25003 drained=25003 blocks=7 sum_of_squares=5210521137514
+stress 5 1   producers=2 workers=2 batch=1 blocks=1 cancel=false
+seed=5 sent=32890 drained=32890 blocks=2 sum_of_squares=5374088578914
+stress 6 1   producers=3 workers=2 batch=51 blocks=9 cancel=true
+seed=6 sent=24477 drained=24477 blocks=27 sum_of_squares=552151151279
+stress 7 1   producers=4 workers=2 batch=6 blocks=3 cancel=false
+seed=7 sent=64123 drained=64123 blocks=12 sum_of_squares=7717501996875
+stress 8 1   producers=1 workers=3 batch=25 blocks=4 cancel=false
+seed=8 sent=25003 drained=25003 blocks=4 sum_of_squares=5210521137514
+stress 9 1   producers=2 workers=3 batch=44 blocks=5 cancel=true
+seed=9 sent=15367 drained=15367 blocks=10 sum_of_squares=309045185724
+stress 10 1   producers=3 workers=3 batch=1 blocks=1 cancel=false
+seed=10 sent=53218 drained=53218 blocks=3 sum_of_squares=7160785987598
+stress 11 1   producers=4 workers=3 batch=18 blocks=7 cancel=false
+seed=11 sent=75055 drained=75055 blocks=28 sum_of_squares=10225275556153
+stress 12 1   producers=1 workers=4 batch=37 blocks=8 cancel=true
+seed=12 sent=8354 drained=8354 blocks=8 sum_of_squares=194374878005
+stress 13 1   producers=2 workers=4 batch=56 blocks=9 cancel=false
+seed=13 sent=40178 drained=40178 blocks=18 sum_of_squares=6375472441814
+stress 14 1   producers=3 workers=4 batch=11 blocks=3 cancel=false
+seed=14 sent=60506 drained=60506 blocks=9 sum_of_squares=9038505309330
+stress 15 1   producers=4 workers=4 batch=1 blocks=1 cancel=true
+seed=15 sent=25806 drained=25806 blocks=4 sum_of_squares=440788324119
+stress 16 1   producers=1 workers=1 batch=49 blocks=5 cancel=false
+seed=16 sent=25003 drained=25003 blocks=5 sum_of_squares=5210521137514
+stress 17 1   producers=2 workers=1 batch=4 blocks=6 cancel=false
+seed=17 sent=43822 drained=43822 blocks=12 sum_of_squares=7432311033784
+stress 18 1   producers=3 workers=1 batch=23 blocks=7 cancel=true
+seed=18 sent=26207 drained=26207 blocks=21 sum_of_squares=668942591632
+stress 19 1   producers=4 workers=1 batch=42 blocks=8 cancel=false
+seed=19 sent=71916 drained=71916 blocks=32 sum_of_squares=12738342697755
+stress 20 1   producers=1 workers=2 batch=1 blocks=1 cancel=false
+seed=20 sent=25003 drained=25003 blocks=1 sum_of_squares=5210521137514
+stress 21 1   producers=2 workers=2 batch=16 blocks=3 cancel=true
+seed=21 sent=17107 drained=17107 blocks=6 sum_of_squares=418005948542
+stress 22 1   producers=3 workers=2 batch=35 blocks=4 cancel=false
+seed=22 sent=50079 drained=50079 blocks=12 sum_of_squares=9469186468044
+stress 23 1   producers=4 workers=2 batch=54 blocks=5 cancel=false
+seed=23 sent=57845 drained=57845 blocks=20 sum_of_squares=10060903963688
+stress 24 1   producers=1 workers=3 batch=9 blocks=6 cancel=true
+seed=24 sent=8341 drained=8341 blocks=6 sum_of_squares=193468919471
+stress 25 1   producers=2 workers=3 batch=1 blocks=1 cancel=false
+seed=25 sent=26107 drained=26107 blocks=2 sum_of_squares=5210970271394
+stress 26 1   producers=3 workers=3 batch=47 blocks=8 cancel=false
+seed=26 sent=32364 drained=32364 blocks=24 sum_of_squares=5264193630415
+stress 27 1   producers=4 workers=3 batch=2 blocks=9 cancel=true
+seed=27 sent=25806 drained=25806 blocks=36 sum_of_squares=472883601816
+stress 28 1   producers=1 workers=4 batch=21 blocks=3 cancel=false
+seed=28 sent=25003 drained=25003 blocks=3 sum_of_squares=5210521137514
+stress 29 1   producers=2 workers=4 batch=40 blocks=4 cancel=false
+seed=29 sent=29751 drained=29751 blocks=8 sum_of_squares=5246211262388
+stress 30 1   producers=3 workers=4 batch=1 blocks=1 cancel=true
+seed=30 sent=21545 drained=21545 blocks=3 sum_of_squares=397005590025
+stress 31 1   producers=4 workers=4 batch=14 blocks=6 cancel=false
+seed=31 sent=54706 drained=54706 blocks=24 sum_of_squares=6400986641350
+stress 32 1   producers=1 workers=1 batch=33 blocks=7 cancel=false
+seed=32 sent=25003 drained=25003 blocks=7 sum_of_squares=5210521137514
+stress 33 1   producers=2 workers=1 batch=52 blocks=8 cancel=true
+seed=33 sent=16726 drained=16726 blocks=16 sum_of_squares=390021535395
+stress 34 1   producers=3 workers=1 batch=7 blocks=9 cancel=false
+seed=34 sent=46940 drained=46940 blocks=27 sum_of_squares=6151227195463
+stress 35 1   producers=4 workers=1 batch=1 blocks=1 cancel=false
+seed=35 sent=65638 drained=65638 blocks=4 sum_of_squares=7996447041500
+stress 36 1   producers=1 workers=2 batch=45 blocks=4 cancel=true
+seed=36 sent=8353 drained=8353 blocks=4 sum_of_squares=194305088689
+stress 37 1   producers=2 workers=2 batch=64 blocks=5 cancel=false
+seed=37 sent=37039 drained=37039 blocks=10 sum_of_squares=5791793139720
+stress 38 1   producers=3 workers=2 batch=19 blocks=6 cancel=false
+seed=38 sent=54228 drained=54228 blocks=18 sum_of_squares=7371895281123
+stress 39 1   producers=4 workers=2 batch=38 blocks=7 cancel=true
+seed=39 sent=27174 drained=27174 blocks=28 sum_of_squares=445884841780
+stress 40 1   producers=1 workers=3 batch=1 blocks=1 cancel=false
+seed=40 sent=25003 drained=25003 blocks=1 sum_of_squares=5210521137514
+stress 41 1   producers=2 workers=3 batch=12 blocks=9 cancel=false
+seed=41 sent=40683 drained=40683 blocks=18 sum_of_squares=6495684881994
+stress 42 1   producers=3 workers=3 batch=31 blocks=3 cancel=true
+seed=42 sent=25628 drained=25628 blocks=9 sum_of_squares=624452880350
+stress 43 1   producers=4 workers=3 batch=50 blocks=4 cancel=false
+seed=43 sent=87502 drained=87502 blocks=16 sum_of_squares=14715302258488
+stress 44 1   producers=1 workers=4 batch=5 blocks=5 cancel=false
+seed=44 sent=25003 drained=25003 blocks=5 sum_of_squares=5210521137514
+stress 45 1   producers=2 workers=4 batch=1 blocks=1 cancel=true
+seed=45 sent=17231 drained=17231 blocks=2 sum_of_squares=427773960280
+stress 46 1   producers=3 workers=4 batch=43 blocks=7 cancel=false
+seed=46 sent=68804 drained=68804 blocks=21 sum_of_squares=12335288338395
+stress 47 1   producers=4 workers=4 batch=62 blocks=8 cancel=false
+seed=47 sent=73431 drained=73431 blocks=32 sum_of_squares=13258488367885
+stress 48 1   producers=1 workers=1 batch=17 blocks=9 cancel=true
+seed=48 sent=8340 drained=8340 blocks=9 sum_of_squares=193399347190
+stress 49 1   producers=2 workers=1 batch=36 blocks=3 cancel=false
+seed=49 sent=47971 drained=47971 blocks=6 sum_of_squares=9249547113598
+stress 50 1   producers=3 workers=1 batch=1 blocks=1 cancel=false
+seed=50 sent=51089 drained=51089 blocks=3 sum_of_squares=9753046795334
+stress 51 1   producers=4 workers=1 batch=10 blocks=5 cancel=true
+seed=51 sent=26252 drained=26252 blocks=20 sum_of_squares=486681079315
+stress 52 1   producers=1 workers=2 batch=29 blocks=6 cancel=false
+seed=52 sent=25003 drained=25003 blocks=6 sum_of_squares=5210521137514
+stress 53 1   producers=2 workers=2 batch=48 blocks=7 cancel=false
+seed=53 sent=26612 drained=26612 blocks=14 sum_of_squares=5211910935399
+stress 54 1   producers=3 workers=2 batch=3 blocks=8 cancel=true
+seed=54 sent=16706 drained=16706 blocks=24 sum_of_squares=265174469006
+stress 55 1   producers=4 workers=2 batch=1 blocks=1 cancel=false
+seed=55 sent=45289 drained=45289 blocks=4 sum_of_squares=5669847233114
+stress 56 1   producers=1 workers=3 batch=41 blocks=3 cancel=false
+seed=56 sent=25003 drained=25003 blocks=3 sum_of_squares=5210521137514
+stress 57 1   producers=2 workers=3 batch=60 blocks=4 cancel=true
+seed=57 sent=13591 drained=13591 blocks=8 sum_of_squares=241591160308
+stress 58 1   producers=3 workers=3 batch=15 blocks=5 cancel=false
+seed=58 sent=40662 drained=40662 blocks=15 sum_of_squares=5573992715524
+stress 59 1   producers=4 workers=3 batch=34 blocks=6 cancel=false
+seed=59 sent=56221 drained=56221 blocks=24 sum_of_squares=6568427484480
+stress 60 1   producers=1 workers=4 batch=1 blocks=1 cancel=true
+seed=60 sent=8334 drained=8334 blocks=1 sum_of_squares=192982263735
+stress 61 1   producers=2 workers=4 batch=8 blocks=8 cancel=false
+seed=61 sent=33900 drained=33900 blocks=16 sum_of_squares=5445312834059
+stress 62 1   producers=3 workers=4 batch=27 blocks=9 cancel=false
+seed=62 sent=47950 drained=47950 blocks=27 sum_of_squares=6281231572008
+stress 63 1   producers=4 workers=4 batch=46 blocks=3 cancel=true
+seed=63 sent=25894 drained=25894 blocks=12 sum_of_squares=415903570524
+stress 64 1   producers=1 workers=1 batch=1 blocks=1 cancel=false
+seed=64 sent=25003 drained=25003 blocks=1 sum_of_squares=5210521137514

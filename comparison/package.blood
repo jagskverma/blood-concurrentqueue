@@ -1,0 +1,9 @@
+Package {
+    name: "comparison"
+    entry: "lab.main"
+    caps: [.Net,.Random,.Scheduler,.Tty,.Clock,.Fs,.Process,.Env,.Stdio]
+    ffi: Ffi {
+        symbols: ["sched_yield","malloc","free","memcpy","ref_*","getrusage"]
+        macos: Link { libs: ["ref","c++"], lib_dirs: ["."] }
+    }
+}
